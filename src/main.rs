@@ -1,12 +1,9 @@
+mod game;
 mod term;
 
-use std::thread;
-use std::time::Duration;
-use term::*;
+use game::Game;
 
 fn main() {
-    let mut terminal = Term::new();
-    terminal.initialize_game();
-
-    thread::sleep(Duration::from_secs(2));
+    let mut game = Game::new();
+    game.run();
 }

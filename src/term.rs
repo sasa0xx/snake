@@ -3,6 +3,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[derive(Copy, Clone)]
 pub enum Color {
     Default,
     Rgb(u8, u8, u8),
@@ -31,11 +32,22 @@ impl Term {
         write!(stout, "\x1B[?1049h\x1B[?25l").unwrap();
         stout.flush().unwrap();
 
-        Term {
+        let mut term = Term {
             stout,
             stin: io::stdin().lock(),
             pending: Vec::new(),
-        }
+        };
+
+        term.erase();
+
+        Command::new("stty")
+            .args(["raw", "-echo"])
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::null())
+            .status()
+            .unwrap();
+
+        term
     }
 
     pub fn flush(&mut self) {
@@ -61,30 +73,6 @@ impl Term {
         }
 
         write!(self.stout, "{to_draw}\x1B[0m").unwrap();
-    }
-
-    pub fn initialize_game(&mut self) {
-        self.erase();
-        for y in 0..22 {
-            for x in 0..40 {
-                if (x == 0 && y > 1) || (x == 39 && y > 1) || y == 2 || y == 21 {
-                    self.draw_at(x, y, "█", Rgb(105, 117, 134), Color::Rgb(37, 43, 53));
-                } else if x == 20 && y == 11 {
-                    self.draw_at(x, y, "█", Rgb(181, 255, 202), Rgb(181, 255, 202));
-                } else {
-                    self.draw_at(x, y, " ", Color::Default, Rgb(23, 27, 34));
-                }
-            }
-        }
-        self.draw_at(30, 0, "score: 1", Rgb(230, 237, 243), Rgb(23, 27, 34));
-        self.flush();
-
-        Command::new("stty")
-            .args(["raw", "-echo"])
-            .stdin(Stdio::inherit())
-            .stdout(Stdio::null())
-            .status()
-            .unwrap();
     }
 
     pub fn poll_keys(&mut self, timeout_ms: i32) -> Vec<Key> {
@@ -125,7 +113,8 @@ impl Term {
                         break;
                     }
 
-                    if end == i + 2 && self.pending[i + 1] == b'[' {
+                    if end == i + 2 && (self.pending[i + 1] == b'[' || self.pending[i + 1] == b'O')
+                    {
                         match self.pending[i + 2] {
                             b'A' => keys.push(Key::Up),
                             b'B' => keys.push(Key::Down),
